@@ -1,0 +1,360 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.reverse.attendance.internal.persistence.WeeklyWorkScheduleMapper">
+
+    <insert id="insertSchedule" useGeneratedKeys="true" keyProperty="weeklyId">
+        INSERT INTO weekly_work_schedule (
+            approval_id, employee_id, start_date, end_date, approval_status,
+            plan_date, work_form, schedule_title, memo, created_at
+        ) VALUES (
+            #{approvalId}, #{employeeId}, #{startDate}, #{endDate}, #{approvalStatus},
+            #{planDate}, #{workForm}, #{scheduleTitle}, #{memo}, NOW()
+        )
+    </insert>
+
+    <update id="updateApprovedScheduleByApprovalId">
+        UPDATE weekly_work_schedule
+        SET employee_id = #{employeeId},
+            start_date = #{startDate},
+            end_date = #{endDate},
+            approval_status = #{approvalStatus},
+            plan_date = #{planDate},
+            work_form = #{workForm},
+            schedule_title = #{scheduleTitle},
+            memo = #{memo},
+            reject_reason = NULL,
+            updated_at = NOW()
+        WHERE approval_id = #{approvalId}
+    </update>
+
+    <delete id="deleteByApprovalId">
+        DELETE FROM weekly_work_schedule
+        WHERE approval_id = #{approvalId}
+    </delete>
+
+    <select id="lockEmployee" resultType="java.lang.Integer">
+        SELECT 1
+        FROM employee
+        WHERE employee_id = #{employeeId}
+        FOR UPDATE
+    </select>
+
+    <select id="findById" resultType="com.reverse.attendance.internal.domain.WeeklyWorkSchedule">
+        SELECT
+            weekly_id as weeklyId,
+            approval_id as approvalId,
+            employee_id as employeeId,
+            start_date as startDate,
+            end_date as endDate,
+            approval_status as approvalStatus,
+            plan_date as planDate,
+            work_form as workForm,
+            schedule_title as scheduleTitle,
+            memo as memo,
+            reject_reason as rejectReason,
+            created_at as createdAt,
+            updated_at as updatedAt
+        FROM weekly_work_schedule
+        WHERE weekly_id = #{weeklyId}
+    </select>
+
+    <select id="findByApprovalId" resultType="com.reverse.attendance.internal.domain.WeeklyWorkSchedule">
+        SELECT
+            weekly_id as weeklyId,
+            approval_id as approvalId,
+            employee_id as employeeId,
+            start_date as startDate,
+            end_date as endDate,
+            approval_status as approvalStatus,
+            plan_date as planDate,
+            work_form as workForm,
+            schedule_title as scheduleTitle,
+            memo as memo,
+            reject_reason as rejectReason,
+            created_at as createdAt,
+            updated_at as updatedAt
+        FROM weekly_work_schedule
+        WHERE approval_id = #{approvalId}
+        ORDER BY weekly_id DESC
+        LIMIT 1
+    </select>
+
+    <select id="findByEmployeeId" resultType="com.reverse.attendance.internal.domain.WeeklyWorkSchedule">
+        SELECT
+            weekly_id as weeklyId,
+            approval_id as approvalId,
+            employee_id as employeeId,
+            start_date as startDate,
+            end_date as endDate,
+            approval_status as approvalStatus,
+            plan_date as planDate,
+            work_form as workForm,
+            schedule_title as scheduleTitle,
+            memo as memo,
+            reject_reason as rejectReason,
+            created_at as createdAt,
+            updated_at as updatedAt
+        FROM weekly_work_schedule
+        WHERE employee_id = #{employeeId}
+        ORDER BY start_date DESC, weekly_id DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="findByEmployeeIdAndPlanDateRange" resultType="com.reverse.attendance.internal.domain.WeeklyWorkSchedule">
+        SELECT
+            weekly_id as weeklyId,
+            approval_id as approvalId,
+            employee_id as employeeId,
+            start_date as startDate,
+            end_date as endDate,
+            approval_status as approvalStatus,
+            plan_date as planDate,
+            work_form as workForm,
+            schedule_title as scheduleTitle,
+            memo as memo,
+            reject_reason as rejectReason,
+            created_at as createdAt,
+            updated_at as updatedAt
+        FROM weekly_work_schedule
+        WHERE employee_id = #{employeeId}
+          AND plan_date BETWEEN #{startDate} AND #{endDate}
+        ORDER BY plan_date ASC, weekly_id ASC
+    </select>
+
+    <select id="findApprovedByEmployeeIdAndPlanDate" resultType="com.reverse.attendance.internal.domain.WeeklyWorkSchedule">
+        SELECT
+            weekly_id as weeklyId,
+            approval_id as approvalId,
+            employee_id as employeeId,
+            start_date as startDate,
+            end_date as endDate,
+            approval_status as approvalStatus,
+            plan_date as planDate,
+            work_form as workForm,
+            schedule_title as scheduleTitle,
+            memo as memo,
+            reject_reason as rejectReason,
+            created_at as createdAt,
+            updated_at as updatedAt
+        FROM weekly_work_schedule
+        WHERE employee_id = #{employeeId}
+          AND plan_date = #{planDate}
+          AND approval_status = 'APPROVED'
+        ORDER BY weekly_id DESC
+        LIMIT 1
+    </select>
+
+    <select id="countByEmployeeId" resultType="long">
+        SELECT COUNT(*)
+        FROM weekly_work_schedule
+        WHERE employee_id = #{employeeId}
+    </select>
+
+    <update id="updateStatusIfPending">
+        UPDATE weekly_work_schedule
+        SET approval_status = #{approvalStatus},
+            reject_reason = CASE
+                WHEN #{approvalStatus} = 'REJECTED' THEN #{rejectReason}
+                ELSE NULL
+            END,
+            updated_at = NOW()
+        WHERE weekly_id = #{weeklyId}
+        AND approval_status = 'PENDING'
+    </update>
+
+    <select id="findAll" resultType="com.reverse.attendance.internal.domain.WeeklyWorkSchedule">
+        SELECT
+            w.weekly_id as weeklyId,
+            w.approval_id as approvalId,
+            w.employee_id as employeeId,
+            w.start_date as startDate,
+            w.end_date as endDate,
+            w.approval_status as approvalStatus,
+            w.plan_date as planDate,
+            w.work_form as workForm,
+            w.schedule_title as scheduleTitle,
+            w.memo as memo,
+            w.reject_reason as rejectReason,
+            e.employee_name as employeeName,
+            COALESCE(o.org_name, '미소속') as departmentName,
+            COALESCE(p.position_name, '직원') as positionName,
+            w.created_at as createdAt,
+            w.updated_at as updatedAt
+        FROM weekly_work_schedule w
+        JOIN employee e ON e.employee_id = w.employee_id
+        LEFT JOIN employee_hr_info h ON h.employee_id = e.employee_id
+        LEFT JOIN organization o ON o.org_id = h.org_id
+        LEFT JOIN hr_position p ON p.position_id = h.position_id
+        <where>
+            <if test="status != null and status != ''">
+                w.approval_status = #{status}
+            </if>
+        </where>
+        ORDER BY w.start_date DESC, w.weekly_id DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="findTeamSchedules" resultType="com.reverse.attendance.internal.domain.WeeklyWorkSchedule">
+        SELECT
+            w.weekly_id as weeklyId,
+            w.approval_id as approvalId,
+            w.employee_id as employeeId,
+            w.start_date as startDate,
+            w.end_date as endDate,
+            w.approval_status as approvalStatus,
+            w.plan_date as planDate,
+            w.work_form as workForm,
+            w.schedule_title as scheduleTitle,
+            w.memo as memo,
+            w.reject_reason as rejectReason,
+            e.employee_name as employeeName,
+            COALESCE(o.org_name, '미소속') as departmentName,
+            COALESCE(p.position_name, '직원') as positionName,
+            w.created_at as createdAt,
+            w.updated_at as updatedAt
+        FROM weekly_work_schedule w
+        JOIN employee e ON e.employee_id = w.employee_id
+        LEFT JOIN employee_hr_info h ON h.employee_id = e.employee_id
+        LEFT JOIN organization o ON o.org_id = h.org_id
+        LEFT JOIN hr_position p ON p.position_id = h.position_id
+        <where>
+            <if test="status != null and status != ''">
+                w.approval_status = #{status}
+            </if>
+            <if test="status != null and status != ''">
+                AND
+            </if>
+            EXISTS (
+                SELECT 1
+                FROM employee_hr_info actor_h
+                WHERE actor_h.employee_id = #{actorEmployeeId}
+                  AND actor_h.org_id = h.org_id
+            )
+        </where>
+        ORDER BY w.start_date DESC, w.weekly_id DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="findTeamSchedulesByPlanDateRange" resultType="com.reverse.attendance.internal.domain.WeeklyWorkSchedule">
+        SELECT
+            w.weekly_id as weeklyId,
+            w.approval_id as approvalId,
+            w.employee_id as employeeId,
+            w.start_date as startDate,
+            w.end_date as endDate,
+            w.approval_status as approvalStatus,
+            w.plan_date as planDate,
+            w.work_form as workForm,
+            w.schedule_title as scheduleTitle,
+            w.memo as memo,
+            w.reject_reason as rejectReason,
+            e.employee_name as employeeName,
+            COALESCE(o.org_name, '미소속') as departmentName,
+            COALESCE(p.position_name, '직원') as positionName,
+            w.created_at as createdAt,
+            w.updated_at as updatedAt
+        FROM weekly_work_schedule w
+        JOIN employee e ON e.employee_id = w.employee_id
+        LEFT JOIN employee_hr_info h ON h.employee_id = e.employee_id
+        LEFT JOIN organization o ON o.org_id = h.org_id
+        LEFT JOIN hr_position p ON p.position_id = h.position_id
+        WHERE w.plan_date BETWEEN #{startDate} AND #{endDate}
+        ORDER BY w.plan_date ASC, e.employee_name ASC, w.weekly_id ASC
+    </select>
+
+    <select id="findTeamSchedulesByEmployeeIdAndPlanDateRange" resultType="com.reverse.attendance.internal.domain.WeeklyWorkSchedule">
+        SELECT
+            w.weekly_id as weeklyId,
+            w.approval_id as approvalId,
+            w.employee_id as employeeId,
+            w.start_date as startDate,
+            w.end_date as endDate,
+            w.approval_status as approvalStatus,
+            w.plan_date as planDate,
+            w.work_form as workForm,
+            w.schedule_title as scheduleTitle,
+            w.memo as memo,
+            w.reject_reason as rejectReason,
+            e.employee_name as employeeName,
+            COALESCE(o.org_name, '미소속') as departmentName,
+            COALESCE(p.position_name, '직원') as positionName,
+            w.created_at as createdAt,
+            w.updated_at as updatedAt
+        FROM weekly_work_schedule w
+        JOIN employee e ON e.employee_id = w.employee_id
+        LEFT JOIN employee_hr_info h ON h.employee_id = e.employee_id
+        LEFT JOIN organization o ON o.org_id = h.org_id
+        LEFT JOIN hr_position p ON p.position_id = h.position_id
+        WHERE EXISTS (
+            SELECT 1
+            FROM employee_hr_info target_h
+            WHERE target_h.employee_id = #{employeeId}
+              AND target_h.org_id = h.org_id
+        )
+          AND w.plan_date BETWEEN #{startDate} AND #{endDate}
+        ORDER BY w.plan_date ASC, e.employee_name ASC, w.weekly_id ASC
+    </select>
+
+    <select id="countAll" resultType="long">
+        SELECT COUNT(*)
+        FROM weekly_work_schedule
+        <where>
+            <if test="status != null and status != ''">
+                approval_status = #{status}
+            </if>
+        </where>
+    </select>
+
+    <select id="countTeamSchedules" resultType="long">
+        SELECT COUNT(*)
+        FROM weekly_work_schedule w
+        LEFT JOIN employee_hr_info h ON h.employee_id = w.employee_id
+        <where>
+            <if test="status != null and status != ''">
+                w.approval_status = #{status}
+            </if>
+            <if test="status != null and status != ''">
+                AND
+            </if>
+            EXISTS (
+                SELECT 1
+                FROM employee_hr_info actor_h
+                WHERE actor_h.employee_id = #{actorEmployeeId}
+                  AND actor_h.org_id = h.org_id
+            )
+        </where>
+    </select>
+
+    <select id="isSameTeamSchedule" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1
+            FROM weekly_work_schedule w
+            JOIN employee_hr_info target_h ON target_h.employee_id = w.employee_id
+            JOIN employee_hr_info actor_h ON actor_h.org_id = target_h.org_id
+            WHERE actor_h.employee_id = #{actorEmployeeId}
+              AND w.weekly_id = #{weeklyId}
+        )
+    </select>
+
+    <select id="countOverlappingSchedules" resultType="int">
+        SELECT COUNT(*)
+        FROM weekly_work_schedule
+        WHERE employee_id = #{employeeId}
+          AND plan_date = #{planDate}
+          AND approval_status IN ('PENDING', 'APPROVED')
+          AND start_date &lt;= #{endDate}
+          AND end_date &gt;= #{startDate}
+    </select>
+
+    <select id="countRequestStatus" resultType="com.reverse.attendance.internal.dto.response.RequestStatusCountResponse">
+        SELECT
+            COUNT(CASE WHEN approval_status = 'PENDING' THEN 1 END) as pendingCount,
+            COUNT(CASE WHEN approval_status = 'APPROVED' THEN 1 END) as approvedCount,
+            COUNT(CASE WHEN approval_status = 'REJECTED' THEN 1 END) as rejectedCount
+        FROM weekly_work_schedule
+        WHERE employee_id = #{employeeId}
+    </select>
+
+</mapper>
